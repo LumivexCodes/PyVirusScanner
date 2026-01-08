@@ -6,16 +6,18 @@ from tkinter import filedialog, messagebox
 from vt_key import API_KEY
 import requests
 
-selected_file = None 
+selected_file = None
+file_label = None
 
 def upload_file():
-    global selected_file
+    global selected_file, file_label
     selected_file = filedialog.askopenfilename(
         title="Select a file",
         filetypes=(("Executables", "*.exe"), ("All Files", "*.*"))
     )
     if selected_file:
         print("Selected file:", selected_file)
+        file_label.config(text=f"Selected File: {os.path.basename(selected_file)}")
 
 def get_file_hash(file_path):
     sha256_hash = hashlib.sha256()
@@ -31,7 +33,6 @@ def scan_file(API_KEY, file_path):
         files = {"file": (os.path.basename(file_path), f)}
         response = requests.post(url, headers=headers, files=files)
     response.raise_for_status()
-    # return SHA256 hash to fetch analysis later
     return get_file_hash(file_path)
 
 def get_analysis_result(API_KEY, file_hash):
@@ -51,10 +52,15 @@ def get_analysis_result(API_KEY, file_hash):
     return None
 
 def main():
+    global file_label
+
     window = tk.Tk()
     window.title("Virus Scanner")
 
-    upload_button = tk.Button(text="Upload File", command=upload_file)
+    file_label = tk.Label(window, text="Selected File: None")
+    file_label.pack(pady=10)
+
+    upload_button = tk.Button(window, text="Upload File", command=upload_file)
     upload_button.pack(pady=20)
 
     def scan_and_show():
@@ -74,12 +80,11 @@ def main():
             undetected = stats.get("undetected", 0)
             total_scanned = sum(stats.values())
 
+            verdict = "Clean"
             if malicious > 0:
                 verdict = "Malicious"
             elif suspicious > 0:
                 verdict = "Suspicious"
-            else:
-                verdict = "Clean"
 
             messagebox.showinfo(
                 "Scan Result",
@@ -90,10 +95,10 @@ def main():
                 f"Undetected: {undetected}\n"
                 f"Total engines scanned: {total_scanned}"
             )
-        except requests.exceptions.HTTPError as e:
-            messagebox.showerror("Error", f"Scan failed: {e}")
+        except requests.exceptions.HTTPError:
+            messagebox.showerror("Error", "Scan failed")
 
-    scan_button = tk.Button(text="Scan File", command=scan_and_show)
+    scan_button = tk.Button(window, text="Scan File", command=scan_and_show)
     scan_button.pack(pady=20)
 
     window.mainloop()
